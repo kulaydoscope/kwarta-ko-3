@@ -1,0 +1,8 @@
+{
+  "name": "KwartaKo — Personal Finance & Shopee Tracker",
+  "description": "Multi-user personal finance, expense tracker, budget planner, and Shopee delivery monitor with username-based accounts and real-time cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

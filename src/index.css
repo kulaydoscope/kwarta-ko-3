@@ -1,0 +1,225 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, .black, .black *));
+
+@theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* iOS Tahoe inspired palette */
+  --color-bone-bg: #F5F3EC;
+  --color-bone-secondary: #EFECE3;
+  --color-bone-card: #FFFFFF;
+  --color-bone-elevated: #FAF8F2;
+  --color-bone-text: #1D211E;
+  --color-bone-muted: #737871;
+  --color-bone-border: #E3DFD5;
+  --color-bone-accent: #6C7462;
+
+  --color-charcoal-bg: #181B19;
+  --color-charcoal-secondary: #1F2321;
+  --color-charcoal-card: #252A27;
+  --color-charcoal-elevated: #2C312E;
+  --color-charcoal-text: #EFECE3;
+  --color-charcoal-muted: #9BA098;
+  --color-charcoal-border: #333935;
+  --color-charcoal-accent: #949B88;
+
+  --color-accent-expense: #C86D56;
+  --color-accent-income: #6B8E70;
+  --color-accent-transfer: #6C7D8E;
+}
+
+@layer base {
+  :root {
+    --app-bg: #F5F3EC;
+    --app-secondary: #EFECE3;
+    --app-card: #FFFFFF;
+    --app-elevated: #FAF8F2;
+    --app-text: #1D211E;
+    --app-muted: #737871;
+    --app-border: #E3DFD5;
+    --app-accent: #6C7462;
+  }
+
+  html.dark,
+  html.black {
+    --app-bg: #181B19;
+    --app-secondary: #1F2321;
+    --app-card: #252A27;
+    --app-elevated: #2C312E;
+    --app-text: #EFECE3;
+    --app-muted: #9BA098;
+    --app-border: #333935;
+    --app-accent: #949B88;
+  }
+
+  html.black {
+    --app-bg: #0D0F0E;
+    --app-secondary: #121514;
+    --app-card: #181B19;
+    --app-elevated: #1F2321;
+  }
+
+  html,
+  body {
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+    background-color: var(--app-bg);
+    color: var(--app-text);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+html.dark,
+html.black {
+  color-scheme: dark;
+}
+
+/* Tactile floating button system (iOS Tahoe inspired) */
+.btn-tactile-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  border-radius: 0.875rem;
+  padding: 0.625rem 1.125rem;
+  min-height: 42px;
+  background: linear-gradient(180deg, #2D322E 0%, #1D211E 100%);
+  color: #FAF8F2;
+  box-shadow: 0 1px 3px rgba(29, 33, 30, 0.12), 0 4px 12px rgba(29, 33, 30, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+}
+.btn-tactile-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #383E39 0%, #252A27 100%);
+  box-shadow: 0 2px 6px rgba(29, 33, 30, 0.18), 0 6px 16px rgba(29, 33, 30, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  transform: translateY(-0.5px);
+}
+.btn-tactile-primary:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.99);
+}
+.dark .btn-tactile-primary {
+  background: linear-gradient(180deg, #F5F3EC 0%, #EFECE3 100%);
+  color: #181B19;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.dark .btn-tactile-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FAF8F2 100%);
+}
+
+.btn-tactile-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 500;
+  border-radius: 0.875rem;
+  padding: 0.625rem 1rem;
+  min-height: 42px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FAF8F2 100%);
+  color: #1D211E;
+  border: 1px solid #E3DFD5;
+  box-shadow: 0 1px 2px rgba(29, 33, 30, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+}
+.btn-tactile-secondary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #FAF8F2 0%, #EFECE3 100%);
+  border-color: #D4CFBE;
+  transform: translateY(-0.5px);
+}
+.btn-tactile-secondary:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.99);
+}
+.dark .btn-tactile-secondary {
+  background: linear-gradient(180deg, #2C312E 0%, #252A27 100%);
+  color: #EFECE3;
+  border-color: #333935;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.dark .btn-tactile-secondary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #333935 0%, #2C312E 100%);
+  border-color: #424943;
+}
+
+.btn-tactile-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 500;
+  border-radius: 0.875rem;
+  padding: 0.5rem 0.875rem;
+  min-height: 40px;
+  background-color: transparent;
+  color: #737871;
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+}
+.btn-tactile-ghost:hover:not(:disabled) {
+  background-color: #EFECE3;
+  color: #1D211E;
+}
+.dark .btn-tactile-ghost {
+  color: #9BA098;
+}
+.dark .btn-tactile-ghost:hover:not(:disabled) {
+  background-color: #2C312E;
+  color: #EFECE3;
+}
+
+/* Privacy masking */
+.privacy-blur {
+  filter: blur(7px);
+  user-select: none;
+  transition: filter 0.2s ease-in-out;
+}
+
+/* Tactile floating card (iOS Tahoe inspired) */
+.apple-card {
+  background-color: var(--app-card);
+  border: 1px solid var(--app-border);
+  border-radius: 1.25rem;
+  box-shadow: 0 1px 3px rgba(29, 33, 30, 0.04), 0 4px 16px rgba(29, 33, 30, 0.02);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.apple-card:hover {
+  box-shadow: 0 2px 6px rgba(29, 33, 30, 0.06), 0 8px 24px rgba(29, 33, 30, 0.04);
+}
+.dark .apple-card {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+.dark .apple-card:hover {
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

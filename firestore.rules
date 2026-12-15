@@ -1,0 +1,568 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        || existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isOptionalId(data, field) {
+      return !(field in data) || isValidId(data[field]);
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isOptionalInt(data, field, minVal) {
+      return !(field in data) || (data[field] is int && data[field] >= minVal);
+    }
+
+    function isOptionalIsoDate(data, field) {
+      return !(field in data) || isIsoDate(data[field]);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['id', 'trackerOwnerName', 'serverSeq', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'username', 'usernameNormalized', 'trackerOwnerName', 'serverSeq', 'createdAt', 'updatedAt'])
+        && data.id == userId
+        && data.id == request.auth.uid
+        && isValidId(data.id)
+        && data.trackerOwnerName is string && data.trackerOwnerName.size() >= 1 && data.trackerOwnerName.size() <= 80
+        && isOptionalString(data, 'username', 80)
+        && isOptionalString(data, 'usernameNormalized', 80)
+        && data.serverSeq is int && data.serverSeq >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAccount(data, accountId, userId) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'kind', 'institutionKey', 'balanceCentavos', 'archived', 'sortOrder', 'version', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'name', 'kind', 'institutionKey', 'balanceCentavos', 'iconKey', 'color', 'customImageDataUrl', 'customImageUrl', 'customImageStoragePath', 'archived', 'sortOrder', 'version', 'createdAt', 'updatedAt'])
+        && data.id == accountId && isValidId(data.id)
+        && data.userId == userId && data.userId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.kind in ['cash', 'bank', 'ewallet', 'custom']
+        && data.institutionKey is string && data.institutionKey.size() >= 1 && data.institutionKey.size() <= 32
+        && data.balanceCentavos is int
+        && isOptionalString(data, 'iconKey', 40)
+        && isOptionalString(data, 'color', 24)
+        && isOptionalString(data, 'customImageDataUrl', 250000)
+        && isOptionalString(data, 'customImageUrl', 4096)
+        && isOptionalString(data, 'customImageStoragePath', 512)
+        && data.archived is bool
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100000
+        && data.version is int && data.version >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLiability(data, liabilityId, userId) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'kind', 'institutionKey', 'originalPrincipalCentavos', 'outstandingCentavos', 'repaidCentavos', 'notes', 'archived', 'version', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'name', 'kind', 'institutionKey', 'creditLimitCentavos', 'originalPrincipalCentavos', 'outstandingCentavos', 'repaidCentavos', 'dueDate', 'installmentSummary', 'depositAccountId', 'notes', 'archived', 'version', 'createdAt', 'updatedAt'])
+        && data.id == liabilityId && isValidId(data.id)
+        && data.userId == userId && data.userId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.kind in ['paylater', 'loan']
+        && data.institutionKey is string && data.institutionKey.size() >= 1 && data.institutionKey.size() <= 32
+        && (!('creditLimitCentavos' in data) || data.creditLimitCentavos == null || (data.creditLimitCentavos is int && data.creditLimitCentavos > 0))
+        && data.originalPrincipalCentavos is int && data.originalPrincipalCentavos >= 0
+        && data.outstandingCentavos is int && data.outstandingCentavos >= 0
+        && data.repaidCentavos is int && data.repaidCentavos >= 0
+        && isOptionalIsoDate(data, 'dueDate')
+        && isOptionalString(data, 'installmentSummary', 120)
+        && isOptionalId(data, 'depositAccountId')
+        && data.notes is string && data.notes.size() <= 1000
+        && data.archived is bool
+        && data.version is int && data.version >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, txId, userId) {
+      return data.keys().hasAll(['id', 'userId', 'type', 'description', 'amountCentavos', 'date', 'category', 'notes', 'version', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'type', 'txSubtype', 'description', 'amountCentavos', 'date', 'category', 'notes', 'paymentMethod', 'accountId', 'liabilityId', 'linkedDeliveryId', 'linkedFutureExpenseId', 'linkedRepaymentId', 'attachmentDataUrl', 'attachmentUrl', 'attachmentStoragePath', 'version', 'createdAt', 'updatedAt'])
+        && data.id == txId && isValidId(data.id)
+        && data.userId == userId && data.userId == request.auth.uid
+        && data.type in ['income', 'expense']
+        && (!('txSubtype' in data) || data.txSubtype in ['standard', 'loan_proceeds', 'repayment_interest'])
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 240
+        && data.amountCentavos is int && data.amountCentavos > 0
+        && isIsoDate(data.date)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && data.notes is string && data.notes.size() <= 1000
+        && isOptionalString(data, 'paymentMethod', 80)
+        && isOptionalId(data, 'accountId')
+        && isOptionalId(data, 'liabilityId')
+        && isOptionalId(data, 'linkedDeliveryId')
+        && isOptionalId(data, 'linkedFutureExpenseId')
+        && isOptionalId(data, 'linkedRepaymentId')
+        && isOptionalString(data, 'attachmentDataUrl', 3500000)
+        && isOptionalString(data, 'attachmentUrl', 4096)
+        && isOptionalString(data, 'attachmentStoragePath', 512)
+        && data.version is int && data.version >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFutureExpense(data, feId, userId) {
+      return data.keys().hasAll(['id', 'userId', 'description', 'expectedAmountCentavos', 'expectedPaymentDate', 'category', 'notes', 'status', 'version', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'description', 'expectedAmountCentavos', 'expectedPaymentDate', 'category', 'notes', 'paymentMethod', 'accountId', 'liabilityId', 'status', 'actualAmountCentavos', 'actualPaymentDate', 'linkedExpenseId', 'linkedDeliveryId', 'version', 'createdAt', 'updatedAt'])
+        && data.id == feId && isValidId(data.id)
+        && data.userId == userId && data.userId == request.auth.uid
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 240
+        && data.expectedAmountCentavos is int && data.expectedAmountCentavos > 0
+        && isIsoDate(data.expectedPaymentDate)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && data.notes is string && data.notes.size() <= 1000
+        && data.status in ['Pending', 'Paid', 'Cancelled']
+        && isOptionalString(data, 'paymentMethod', 80)
+        && isOptionalId(data, 'accountId')
+        && isOptionalId(data, 'liabilityId')
+        && isOptionalInt(data, 'actualAmountCentavos', 1)
+        && isOptionalIsoDate(data, 'actualPaymentDate')
+        && isOptionalId(data, 'linkedExpenseId')
+        && isOptionalId(data, 'linkedDeliveryId')
+        && data.version is int && data.version >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDelivery(data, delId, userId) {
+      return data.keys().hasAll(['id', 'userId', 'itemName', 'amountCentavos', 'orderDate', 'expectedDeliveryDate', 'status', 'platform', 'category', 'orderPaymentStatus', 'notes', 'linkToExpense', 'expenseLinkMode', 'provider', 'version', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'itemName', 'amountCentavos', 'orderDate', 'expectedDeliveryDate', 'actualDeliveryDate', 'status', 'platform', 'category', 'paymentMethod', 'accountId', 'liabilityId', 'orderPaymentStatus', 'trackingNumber', 'notes', 'linkToExpense', 'expenseLinkMode', 'linkedExpenseId', 'linkedFutureExpenseId', 'provider', 'version', 'createdAt', 'updatedAt'])
+        && data.id == delId && isValidId(data.id)
+        && data.userId == userId && data.userId == request.auth.uid
+        && data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 240
+        && data.amountCentavos is int && data.amountCentavos > 0
+        && isIsoDate(data.orderDate)
+        && isIsoDate(data.expectedDeliveryDate)
+        && isOptionalIsoDate(data, 'actualDeliveryDate')
+        && data.status in ['Ordered', 'To Ship', 'Shipped', 'In Transit', 'Out for Delivery', 'Delivered', 'Cancelled']
+        && data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 64
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && isOptionalString(data, 'paymentMethod', 80)
+        && isOptionalId(data, 'accountId')
+        && isOptionalId(data, 'liabilityId')
+        && data.orderPaymentStatus in ['Unpaid', 'Partially Paid', 'Paid']
+        && isOptionalString(data, 'trackingNumber', 120)
+        && data.notes is string && data.notes.size() <= 1000
+        && data.linkToExpense is bool
+        && data.expenseLinkMode in ['none', 'actual', 'future']
+        && isOptionalId(data, 'linkedExpenseId')
+        && isOptionalId(data, 'linkedFutureExpenseId')
+        && data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 40
+        && data.version is int && data.version >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data, catId, userId) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'type', 'isDefault', 'version', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'name', 'type', 'isDefault', 'icon', 'color', 'archived', 'version', 'createdAt', 'updatedAt'])
+        && data.id == catId && isValidId(data.id)
+        && data.userId == userId && data.userId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 64
+        && data.type in ['income', 'expense']
+        && data.isDefault is bool
+        && isOptionalString(data, 'icon', 40)
+        && isOptionalString(data, 'color', 24)
+        && isOptionalBool(data, 'archived')
+        && data.version is int && data.version >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransfer(data, trfId, userId) {
+      return data.keys().hasAll(['id', 'userId', 'fromAccountId', 'toAccountId', 'amountCentavos', 'date', 'notes', 'version', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'fromAccountId', 'toAccountId', 'amountCentavos', 'date', 'notes', 'attachmentDataUrl', 'attachmentUrl', 'attachmentStoragePath', 'version', 'createdAt', 'updatedAt'])
+        && data.id == trfId && isValidId(data.id)
+        && data.userId == userId && data.userId == request.auth.uid
+        && isValidId(data.fromAccountId)
+        && isValidId(data.toAccountId)
+        && data.fromAccountId != data.toAccountId
+        && data.amountCentavos is int && data.amountCentavos > 0
+        && isIsoDate(data.date)
+        && data.notes is string && data.notes.size() <= 1000
+        && isOptionalString(data, 'attachmentDataUrl', 3500000)
+        && isOptionalString(data, 'attachmentUrl', 4096)
+        && isOptionalString(data, 'attachmentStoragePath', 512)
+        && data.version is int && data.version >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdjustment(data, adjId, userId) {
+      return data.keys().hasAll(['id', 'userId', 'accountId', 'previousBalanceCentavos', 'newBalanceCentavos', 'deltaCentavos', 'date', 'reason', 'version', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'accountId', 'previousBalanceCentavos', 'newBalanceCentavos', 'deltaCentavos', 'date', 'reason', 'version', 'createdAt', 'updatedAt'])
+        && data.id == adjId && isValidId(data.id)
+        && data.userId == userId && data.userId == request.auth.uid
+        && isValidId(data.accountId)
+        && data.previousBalanceCentavos is int
+        && data.newBalanceCentavos is int
+        && data.deltaCentavos is int
+        && isIsoDate(data.date)
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 240
+        && data.version is int && data.version >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRepayment(data, repId, userId) {
+      return data.keys().hasAll(['id', 'userId', 'liabilityId', 'sourceAccountId', 'principalCentavos', 'interestFeeCentavos', 'totalCentavos', 'date', 'notes', 'version', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'liabilityId', 'sourceAccountId', 'principalCentavos', 'interestFeeCentavos', 'totalCentavos', 'date', 'referenceNumber', 'notes', 'linkedInterestTxId', 'version', 'createdAt', 'updatedAt'])
+        && data.id == repId && isValidId(data.id)
+        && data.userId == userId && data.userId == request.auth.uid
+        && isValidId(data.liabilityId)
+        && isValidId(data.sourceAccountId)
+        && data.principalCentavos is int && data.principalCentavos >= 0
+        && data.interestFeeCentavos is int && data.interestFeeCentavos >= 0
+        && data.totalCentavos is int && data.totalCentavos > 0
+        && isIsoDate(data.date)
+        && isOptionalString(data, 'referenceNumber', 120)
+        && data.notes is string && data.notes.size() <= 1000
+        && isOptionalId(data, 'linkedInterestTxId')
+        && data.version is int && data.version >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlatform(data, platId, userId) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'isDefault', 'version', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'name', 'institutionKey', 'isDefault', 'version', 'createdAt', 'updatedAt'])
+        && data.id == platId && isValidId(data.id)
+        && data.userId == userId && data.userId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 64
+        && isOptionalString(data, 'institutionKey', 32)
+        && data.isDefault is bool
+        && data.version is int && data.version >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.keys().hasAll(['userId', 'theme', 'monthlyBudgetCentavos', 'version', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'theme', 'monthlyBudgetCentavos', 'hideAmounts', 'sidebarCollapsed', 'dashboardWidgets', 'notificationsEnabled', 'version', 'createdAt', 'updatedAt'])
+        && data.userId == userId && data.userId == request.auth.uid
+        && data.theme in ['light', 'dark', 'black']
+        && (data.monthlyBudgetCentavos == null || (data.monthlyBudgetCentavos is int && data.monthlyBudgetCentavos > 0))
+        && isOptionalBool(data, 'hideAmounts')
+        && isOptionalBool(data, 'sidebarCollapsed')
+        && isOptionalBool(data, 'notificationsEnabled')
+        && (!('dashboardWidgets' in data) || (
+          data.dashboardWidgets is list
+          && data.dashboardWidgets.size() <= 15
+          && (data.dashboardWidgets.size() == 0 || data.dashboardWidgets[0] is string)
+        ))
+        && data.version is int && data.version >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedOwner(userId);
+      allow list: if isVerifiedOwner(userId) && resource.data.id == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().serverSeq >= existing().serverSeq
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['trackerOwnerName', 'username', 'usernameNormalized', 'serverSeq', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['serverSeq', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      match /accounts/{accountId} {
+        allow get: if isValidId(userId) && isValidId(accountId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(accountId)
+          && isVerifiedOwner(userId)
+          && isValidAccount(incoming(), accountId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId) && isValidId(accountId)
+          && isVerifiedOwner(userId)
+          && isValidAccount(incoming(), accountId, userId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().version >= existing().version
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'kind', 'institutionKey', 'iconKey', 'color', 'customImageDataUrl', 'customImageUrl', 'customImageStoragePath', 'archived', 'sortOrder', 'version', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['balanceCentavos', 'version', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'kind', 'institutionKey', 'balanceCentavos', 'iconKey', 'color', 'customImageDataUrl', 'customImageUrl', 'customImageStoragePath', 'archived', 'sortOrder', 'version', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(accountId) && isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+      }
+
+      match /liabilities/{liabilityId} {
+        allow get: if isValidId(userId) && isValidId(liabilityId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(liabilityId)
+          && isVerifiedOwner(userId)
+          && isValidLiability(incoming(), liabilityId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId) && isValidId(liabilityId)
+          && isVerifiedOwner(userId)
+          && isValidLiability(incoming(), liabilityId, userId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().version >= existing().version
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'creditLimitCentavos', 'dueDate', 'installmentSummary', 'notes', 'archived', 'version', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['outstandingCentavos', 'repaidCentavos', 'version', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'creditLimitCentavos', 'originalPrincipalCentavos', 'outstandingCentavos', 'repaidCentavos', 'dueDate', 'installmentSummary', 'depositAccountId', 'notes', 'archived', 'version', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(liabilityId) && isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+      }
+
+      match /transactions/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(txId)
+          && isVerifiedOwner(userId)
+          && isValidTransaction(incoming(), txId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId) && isValidId(txId)
+          && isVerifiedOwner(userId)
+          && isValidTransaction(incoming(), txId, userId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().version >= existing().version
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['type', 'txSubtype', 'description', 'amountCentavos', 'date', 'category', 'notes', 'paymentMethod', 'accountId', 'liabilityId', 'linkedDeliveryId', 'linkedFutureExpenseId', 'linkedRepaymentId', 'attachmentDataUrl', 'attachmentUrl', 'attachmentStoragePath', 'version', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(txId) && isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+      }
+
+      match /futureExpenses/{feId} {
+        allow get: if isValidId(userId) && isValidId(feId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(feId)
+          && isVerifiedOwner(userId)
+          && isValidFutureExpense(incoming(), feId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId) && isValidId(feId)
+          && isVerifiedOwner(userId)
+          && isValidFutureExpense(incoming(), feId, userId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().version >= existing().version
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['description', 'expectedAmountCentavos', 'expectedPaymentDate', 'category', 'notes', 'paymentMethod', 'accountId', 'liabilityId', 'status', 'actualAmountCentavos', 'actualPaymentDate', 'linkedExpenseId', 'linkedDeliveryId', 'version', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(feId) && isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+      }
+
+      match /deliveries/{deliveryId} {
+        allow get: if isValidId(userId) && isValidId(deliveryId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(deliveryId)
+          && isVerifiedOwner(userId)
+          && isValidDelivery(incoming(), deliveryId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId) && isValidId(deliveryId)
+          && isVerifiedOwner(userId)
+          && isValidDelivery(incoming(), deliveryId, userId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().version >= existing().version
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['itemName', 'amountCentavos', 'orderDate', 'expectedDeliveryDate', 'actualDeliveryDate', 'status', 'platform', 'category', 'paymentMethod', 'accountId', 'liabilityId', 'orderPaymentStatus', 'trackingNumber', 'notes', 'linkToExpense', 'expenseLinkMode', 'linkedExpenseId', 'linkedFutureExpenseId', 'provider', 'version', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(deliveryId) && isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+      }
+
+      match /categories/{categoryId} {
+        allow get: if isValidId(userId) && isValidId(categoryId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(categoryId)
+          && isVerifiedOwner(userId)
+          && isValidCategory(incoming(), categoryId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId) && isValidId(categoryId)
+          && isVerifiedOwner(userId)
+          && isValidCategory(incoming(), categoryId, userId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().version >= existing().version
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'icon', 'color', 'archived', 'version', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(categoryId) && isVerifiedOwner(userId) && existing().userId == request.auth.uid && existing().isDefault == false;
+      }
+
+      match /transfers/{transferId} {
+        allow get: if isValidId(userId) && isValidId(transferId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(transferId)
+          && isVerifiedOwner(userId)
+          && isValidTransfer(incoming(), transferId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId) && isValidId(transferId)
+          && isVerifiedOwner(userId)
+          && isValidTransfer(incoming(), transferId, userId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().version >= existing().version
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['fromAccountId', 'toAccountId', 'amountCentavos', 'date', 'notes', 'attachmentDataUrl', 'attachmentUrl', 'attachmentStoragePath', 'version', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(transferId) && isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+      }
+
+      match /adjustments/{adjustmentId} {
+        allow get: if isValidId(userId) && isValidId(adjustmentId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(adjustmentId)
+          && isVerifiedOwner(userId)
+          && isValidAdjustment(incoming(), adjustmentId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      match /repayments/{repaymentId} {
+        allow get: if isValidId(userId) && isValidId(repaymentId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(repaymentId)
+          && isVerifiedOwner(userId)
+          && isValidRepayment(incoming(), repaymentId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId) && isValidId(repaymentId)
+          && isVerifiedOwner(userId)
+          && isValidRepayment(incoming(), repaymentId, userId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().version >= existing().version
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['liabilityId', 'sourceAccountId', 'principalCentavos', 'interestFeeCentavos', 'totalCentavos', 'date', 'referenceNumber', 'notes', 'linkedInterestTxId', 'version', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(repaymentId) && isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+      }
+
+      match /platforms/{platformId} {
+        allow get: if isValidId(userId) && isValidId(platformId) && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(platformId)
+          && isVerifiedOwner(userId)
+          && isValidPlatform(incoming(), platformId, userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId) && isValidId(platformId)
+          && isVerifiedOwner(userId)
+          && isValidPlatform(incoming(), platformId, userId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().version >= existing().version
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'institutionKey', 'version', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(platformId) && isVerifiedOwner(userId) && existing().userId == request.auth.uid && existing().isDefault == false;
+      }
+
+      match /preferences/{prefId} {
+        allow get: if isValidId(userId) && prefId == 'main' && isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && prefId == 'main'
+          && isVerifiedOwner(userId)
+          && isValidPreferences(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+        allow update: if isValidId(userId) && prefId == 'main'
+          && isVerifiedOwner(userId)
+          && isValidPreferences(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().version >= existing().version
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'monthlyBudgetCentavos', 'hideAmounts', 'sidebarCollapsed', 'dashboardWidgets', 'notificationsEnabled', 'version', 'updatedAt'])
+          );
+        allow delete: if false;
+      }
+    }
+  }
+}

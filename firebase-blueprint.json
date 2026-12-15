@@ -1,0 +1,320 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Root workspace profile document owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "usernameNormalized": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "trackerOwnerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "serverSeq": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "trackerOwnerName", "serverSeq", "createdAt", "updatedAt"]
+    },
+    "FinancialAccount": {
+      "title": "FinancialAccount",
+      "description": "Cash, bank, e-wallet, or custom financial account belonging to a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kind": { "type": "string", "enum": ["cash", "bank", "ewallet", "custom"] },
+        "institutionKey": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "balanceCentavos": { "type": "number" },
+        "iconKey": { "type": "string", "maxLength": 40 },
+        "color": { "type": "string", "maxLength": 24 },
+        "customImageDataUrl": { "type": "string", "maxLength": 250000 },
+        "customImageUrl": { "type": "string", "maxLength": 4096 },
+        "customImageStoragePath": { "type": "string", "maxLength": 512 },
+        "archived": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "version": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "name", "kind", "institutionKey", "balanceCentavos", "archived", "sortOrder", "version", "createdAt", "updatedAt"]
+    },
+    "LiabilityAccount": {
+      "title": "LiabilityAccount",
+      "description": "PayLater credit line or loan facility belonging to a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kind": { "type": "string", "enum": ["paylater", "loan"] },
+        "institutionKey": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "creditLimitCentavos": { "type": "number" },
+        "originalPrincipalCentavos": { "type": "number" },
+        "outstandingCentavos": { "type": "number" },
+        "repaidCentavos": { "type": "number" },
+        "dueDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "installmentSummary": { "type": "string", "maxLength": 120 },
+        "depositAccountId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "archived": { "type": "boolean" },
+        "version": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "name", "kind", "institutionKey", "originalPrincipalCentavos", "outstandingCentavos", "repaidCentavos", "notes", "archived", "version", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Income or expense transaction in centavos.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "txSubtype": { "type": "string", "enum": ["standard", "loan_proceeds", "repayment_interest"] },
+        "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "amountCentavos": { "type": "number" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "paymentMethod": { "type": "string", "maxLength": 80 },
+        "accountId": { "type": "string", "maxLength": 128 },
+        "liabilityId": { "type": "string", "maxLength": 128 },
+        "linkedDeliveryId": { "type": "string", "maxLength": 128 },
+        "linkedFutureExpenseId": { "type": "string", "maxLength": 128 },
+        "linkedRepaymentId": { "type": "string", "maxLength": 128 },
+        "attachmentDataUrl": { "type": "string", "maxLength": 3500000 },
+        "attachmentUrl": { "type": "string", "maxLength": 4096 },
+        "attachmentStoragePath": { "type": "string", "maxLength": 512 },
+        "version": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "type", "description", "amountCentavos", "date", "category", "notes", "version", "createdAt", "updatedAt"]
+    },
+    "FutureExpense": {
+      "title": "FutureExpense",
+      "description": "Planned or upcoming bill/expense entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "expectedAmountCentavos": { "type": "number" },
+        "expectedPaymentDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "paymentMethod": { "type": "string", "maxLength": 80 },
+        "accountId": { "type": "string", "maxLength": 128 },
+        "liabilityId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["Pending", "Paid", "Cancelled"] },
+        "actualAmountCentavos": { "type": "number" },
+        "actualPaymentDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "linkedExpenseId": { "type": "string", "maxLength": 128 },
+        "linkedDeliveryId": { "type": "string", "maxLength": 128 },
+        "version": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "description", "expectedAmountCentavos", "expectedPaymentDate", "category", "notes", "status", "version", "createdAt", "updatedAt"]
+    },
+    "Delivery": {
+      "title": "Delivery",
+      "description": "Online order and parcel delivery tracking record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "amountCentavos": { "type": "number" },
+        "orderDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "expectedDeliveryDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "actualDeliveryDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "status": { "type": "string", "enum": ["Ordered", "To Ship", "Shipped", "In Transit", "Out for Delivery", "Delivered", "Cancelled"] },
+        "platform": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "paymentMethod": { "type": "string", "maxLength": 80 },
+        "accountId": { "type": "string", "maxLength": 128 },
+        "liabilityId": { "type": "string", "maxLength": 128 },
+        "orderPaymentStatus": { "type": "string", "enum": ["Unpaid", "Partially Paid", "Paid"] },
+        "trackingNumber": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "linkToExpense": { "type": "boolean" },
+        "expenseLinkMode": { "type": "string", "enum": ["none", "actual", "future"] },
+        "linkedExpenseId": { "type": "string", "maxLength": 128 },
+        "linkedFutureExpenseId": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "maxLength": 40 },
+        "version": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "itemName", "amountCentavos", "orderDate", "expectedDeliveryDate", "status", "platform", "category", "orderPaymentStatus", "notes", "linkToExpense", "expenseLinkMode", "provider", "version", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Income or expense category with visual icon and color metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "isDefault": { "type": "boolean" },
+        "icon": { "type": "string", "maxLength": 40 },
+        "color": { "type": "string", "maxLength": 24 },
+        "archived": { "type": "boolean" },
+        "version": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "name", "type", "isDefault", "version", "createdAt", "updatedAt"]
+    },
+    "FundTransfer": {
+      "title": "FundTransfer",
+      "description": "Transfer of funds between two user financial accounts.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fromAccountId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "toAccountId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "amountCentavos": { "type": "number" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "attachmentDataUrl": { "type": "string", "maxLength": 3500000 },
+        "attachmentUrl": { "type": "string", "maxLength": 4096 },
+        "attachmentStoragePath": { "type": "string", "maxLength": 512 },
+        "version": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "fromAccountId", "toAccountId", "amountCentavos", "date", "notes", "version", "createdAt", "updatedAt"]
+    },
+    "BalanceAdjustment": {
+      "title": "BalanceAdjustment",
+      "description": "Manual account balance reconciliation audit entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "accountId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "previousBalanceCentavos": { "type": "number" },
+        "newBalanceCentavos": { "type": "number" },
+        "deltaCentavos": { "type": "number" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "version": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "accountId", "previousBalanceCentavos", "newBalanceCentavos", "deltaCentavos", "date", "reason", "version", "createdAt", "updatedAt"]
+    },
+    "Repayment": {
+      "title": "Repayment",
+      "description": "PayLater or loan repayment entry splitting principal and interest/fees.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "liabilityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sourceAccountId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "principalCentavos": { "type": "number" },
+        "interestFeeCentavos": { "type": "number" },
+        "totalCentavos": { "type": "number" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "referenceNumber": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "linkedInterestTxId": { "type": "string", "maxLength": 128 },
+        "version": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "liabilityId", "sourceAccountId", "principalCentavos", "interestFeeCentavos", "totalCentavos", "date", "notes", "version", "createdAt", "updatedAt"]
+    },
+    "ShoppingPlatform": {
+      "title": "ShoppingPlatform",
+      "description": "Shopping platform metadata for purchase tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "institutionKey": { "type": "string", "maxLength": 32 },
+        "isDefault": { "type": "boolean" },
+        "version": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "name", "isDefault", "version", "createdAt", "updatedAt"]
+    },
+    "TrackerPreferences": {
+      "title": "TrackerPreferences",
+      "description": "User workspace preferences such as theme, budget, and dashboard layout.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "theme": { "type": "string", "enum": ["light", "dark", "black"] },
+        "monthlyBudgetCentavos": { "type": "number" },
+        "hideAmounts": { "type": "boolean" },
+        "sidebarCollapsed": { "type": "boolean" },
+        "dashboardWidgets": { "type": "array" },
+        "notificationsEnabled": { "type": "boolean" },
+        "version": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "theme", "version", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated root workspace profile for an authenticated KwartaKo user."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/FinancialAccount" },
+      "description": "User financial accounts (cash, bank, e-wallet)."
+    },
+    "/users/{userId}/liabilities/{liabilityId}": {
+      "schema": { "$ref": "#/entities/LiabilityAccount" },
+      "description": "User PayLater credit lines and loan facilities."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "User income and expense ledger entries."
+    },
+    "/users/{userId}/futureExpenses/{futureExpenseId}": {
+      "schema": { "$ref": "#/entities/FutureExpense" },
+      "description": "User upcoming bills and planned expenses."
+    },
+    "/users/{userId}/deliveries/{deliveryId}": {
+      "schema": { "$ref": "#/entities/Delivery" },
+      "description": "User online purchase and parcel delivery tracking records."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "User income and expense categories."
+    },
+    "/users/{userId}/transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/FundTransfer" },
+      "description": "User account-to-account fund transfer records."
+    },
+    "/users/{userId}/adjustments/{adjustmentId}": {
+      "schema": { "$ref": "#/entities/BalanceAdjustment" },
+      "description": "User balance reconciliation adjustment logs."
+    },
+    "/users/{userId}/repayments/{repaymentId}": {
+      "schema": { "$ref": "#/entities/Repayment" },
+      "description": "User PayLater and loan repayment records."
+    },
+    "/users/{userId}/platforms/{platformId}": {
+      "schema": { "$ref": "#/entities/ShoppingPlatform" },
+      "description": "User shopping platform options."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/TrackerPreferences" },
+      "description": "User tracker preferences (single 'main' document per user)."
+    }
+  }
+}

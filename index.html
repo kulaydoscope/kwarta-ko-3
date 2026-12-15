@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>KwartaKo — Personal Finance, Accounts &amp; Orders Tracker</title>
+    <meta
+      name="description"
+      content="Multi-device personal finance, accounts, PayLater, loan, calendar, and orders tracker built for Philippine Peso (₱) and Asia/Manila workflows."
+    />
+    <meta property="og:title" content="KwartaKo — Personal Finance, Accounts &amp; Orders Tracker" />
+    <meta
+      property="og:description"
+      content="Multi-device personal finance, accounts, PayLater, loan, calendar, and orders tracker built for Philippine Peso (₱) and Asia/Manila workflows."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#00A651" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="KwartaKo" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('peso_ledger_theme');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else if (saved === 'black') {
+            document.documentElement.classList.add('dark', 'black');
+          } else {
+            document.documentElement.classList.remove('dark', 'black');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F3F0E8] text-[#343A35] antialiased dark:bg-[#202321] dark:text-[#E9E6DC]">
+    <div id="root"></div>
+    <script>
+      (function () {
+        var root = document.getElementById('root');
+        var recoveredKey = 'kwartako_boot_recovered';
+        function clearStaleSwAndCaches() {
+          var jobs = [];
+          try {
+            if ('serviceWorker' in navigator) {
+              jobs.push(
+                navigator.serviceWorker.getRegistrations().then(function (regs) {
+                  return Promise.all(
+                    regs.map(function (reg) {
+                      return reg.unregister();
+                    })
+                  );
+                })
+              );
+            }
+          } catch (e) {}
+          try {
+            if ('caches' in window) {
+              jobs.push(
+                caches.keys().then(function (keys) {
+                  return Promise.all(
+                    keys
+                      .filter(function (k) {
+                        return k.indexOf('workbox') !== -1 || k.indexOf('vite-pwa') !== -1;
+                      })
+                      .map(function (k) {
+                        return caches.delete(k);
+                      })
+                  );
+                })
+              );
+            }
+          } catch (e) {}
+          return Promise.all(jobs);
+        }
+        function showFallback(reason) {
+          if (window.__KWARTAKO_MOUNTED__ || !root || root.childElementCount > 0) return;
+          root.innerHTML =
+            '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,-apple-system,sans-serif;">' +
+            '<div style="max-width:420px;width:100%;border:1px solid #e2e8f0;border-radius:12px;padding:24px;background:#fff;color:#0f172a;box-shadow:0 1px 3px rgba(0,0,0,0.06);">' +
+            '<h2 style="margin:0 0 8px;font-size:16px;font-weight:600;">Unable to load KwartaKo</h2>' +
+            '<p style="margin:0 0 16px;font-size:13px;color:#475569;line-height:1.5;">' +
+            (reason || 'An application script failed to start.') +
+            '</p>' +
+            '<button id="kwartako-boot-retry" type="button" style="padding:8px 14px;border-radius:8px;border:0;background:#00A651;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Reload App</button>' +
+            '</div></div>';
+          var btn = document.getElementById('kwartako-boot-retry');
+          if (btn) {
+            btn.addEventListener('click', function () {
+              try {
+                sessionStorage.removeItem(recoveredKey);
+              } catch (e) {}
+              clearStaleSwAndCaches().finally(function () {
+                window.location.reload();
+              });
+            });
+          }
+        }
+        function handleBootFailure(reason) {
+          if (window.__KWARTAKO_MOUNTED__) return;
+          var alreadyRecovered = false;
+          try {
+            alreadyRecovered = sessionStorage.getItem(recoveredKey) === '1';
+          } catch (e) {}
+          if (!alreadyRecovered) {
+            try {
+              sessionStorage.setItem(recoveredKey, '1');
+            } catch (e) {}
+            clearStaleSwAndCaches().finally(function () {
+              window.location.reload();
+            });
+            return;
+          }
+          showFallback(reason);
+        }
+        window.addEventListener(
+          'error',
+          function (event) {
+            if (window.__KWARTAKO_MOUNTED__) return;
+            var target = event && event.target;
+            if (target && target.tagName === 'SCRIPT') {
+              var src = target.src || '';
+              if (src && src.indexOf('/_aistudio-iframe.js') === -1 && src.indexOf(window.location.origin) === 0) {
+                handleBootFailure('A required application module failed to load.');
+              }
+              return;
+            }
+            if (event && event.message && (!event.filename || event.filename.indexOf(window.location.origin) === 0)) {
+              handleBootFailure(event.message);
+            }
+          },
+          true
+        );
+        window.addEventListener('unhandledrejection', function (event) {
+          if (window.__KWARTAKO_MOUNTED__) return;
+          var msg = event && event.reason && (event.reason.message || String(event.reason));
+          handleBootFailure(msg || 'Application initialization failed.');
+        });
+        setTimeout(function () {
+          if (!window.__KWARTAKO_MOUNTED__ && root && root.childElementCount === 0) {
+            showFallback('KwartaKo took too long to initialize. Please reload to clear stale cache.');
+          }
+        }, 12000);
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
